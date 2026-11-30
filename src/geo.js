@@ -1,0 +1,31 @@
+// Distances on a sphere. This is the only place the game measures the Earth.
+
+// Mean Earth radius. Treating the Earth as a perfect sphere is off by at most
+// about 0.5% compared with a more exact ellipsoid model.
+export const EARTH_RADIUS_KM = 6371.0088;
+
+// No two points can be farther apart than half way around the globe.
+export const MAX_DISTANCE_KM = Math.PI * EARTH_RADIUS_KM;
+
+const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+/**
+ * Great-circle distance between two `{ lat, lng }` points (Haversine formula).
+ *
+ * `h` is the "haversine" of the angle between the points as seen from the
+ * Earth's center. The cos(lat) terms account for lines of longitude getting
+ * closer together toward the poles. Crossing the date line needs no special
+ * case, because sin² gives the same result for +358° and -2° of longitude.
+ */
+export function haversineKm(a, b) {
+  const latA = toRadians(a.lat);
+  const latB = toRadians(b.lat);
+  const h =
+    Math.sin((latB - latA) / 2) ** 2 +
+    Math.cos(latA) * Math.cos(latB) * Math.sin(toRadians(b.lng - a.lng) / 2) ** 2;
+  // Rounding can push h a hair above 1 for opposite points; asin would be NaN.
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Convert a surface distance to the angle (radians) it spans at the center. */
+export const kmToRadians = (km) => km / EARTH_RADIUS_KM;

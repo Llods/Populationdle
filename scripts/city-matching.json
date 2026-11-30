@@ -1,0 +1,48 @@
+{
+  "about": "Hand-made corrections used by import_cities.py. Area names are spelled as in the Name column of the saved City Population page.",
+  "countryCodes": {
+    "Great Britain": "GB", "United States of America": "US", "Korea (South)": "KR",
+    "Korea (North)": "KP", "Taiwan (Rep. of China)": "TW", "Congo (Dem. Rep.)": "CD",
+    "Congo (Rep.)": "CG", "Ivory Coast": "CI", "Palestinian Territories": "PS", "Netherlands": "NL"
+  },
+  "countryNames": {
+    "Great Britain": "United Kingdom", "United States of America": "United States",
+    "Korea (South)": "South Korea", "Korea (North)": "North Korea",
+    "Taiwan (Rep. of China)": "Taiwan", "Congo (Dem. Rep.)": "DR Congo",
+    "Congo (Rep.)": "Republic of the Congo"
+  },
+  "olderEnglishNames": [
+    "Canton", "Bombay", "Dacca", "Chengtu", "Calcutta", "Madras", "Hangchou", "Saigon",
+    "Sian", "Chungking", "Tientsin", "Nanking", "Hofei", "Poona", "Tsingtao", "Dairen",
+    "Rangoon", "Tananarive", "Alma-Ata", "Meshed", "Benares", "Cochin", "Nasik", "Tirupur",
+    "Vishakhapatnam", "Bangalore", "Kiev", "Ulan Bator"
+  ],
+  "displayNames": {
+    "Thành Phố Hồ Chí Minh": "Ho Chi Minh City", "Alma-Ata": "Almaty", "Almaty": "Almaty",
+    "Taibei": "Taipei", "Rhein-Ruhr": "Rhine-Ruhr", "Visākhapatnam": "Visakhapatnam",
+    "Ndjamena": "N'Djamena", "Tel Aviv-Yafo": "Tel Aviv", "Phnum Pénh": "Phnom Penh", "Ulaanbaatar": "Ulaanbaatar"
+  },
+  "coordinates": {
+    "Rhein-Ruhr": { "name": "Essen", "why": "Not one city; Essen is near the middle of the region." },
+    "Táizhōu": { "name": "Taizhou", "region": "Zhejiang", "why": "Two cities share the name." },
+    "Púyáng": { "name": "Puyang", "region": "Henan", "why": "Two places share the name." }
+  },
+  "extraAliases": {
+    "New York": ["New York City", "NYC"],
+    "Washington": ["Washington DC", "Washington D.C."],
+    "Delhi": ["New Delhi"],
+    "Rio de Janeiro": ["Rio"],
+    "Johannesburg": ["Joburg", "Jozi"],
+    "Krung Thep": ["Bangkok"],
+    "Chittagong": ["Chattogram"],
+    "Rhein-Ruhr": ["Rhine Ruhr", "Ruhr"],
+    "Bĕijīng": ["Peking"]
+  },
+  "extraIncludedNames": {
+    "Seoul": ["Suwon"],
+    "Kolkata": ["Howrah"],
+    "Delhi": ["Gurugram"],
+    "Manila": ["Caloocan"],
+    "Rhein-Ruhr": ["Cologne", "Duesseldorf"]
+  }
+}

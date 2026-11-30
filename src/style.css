@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+/* The game's colors. Change them here and every screen follows. */
+@theme {
+  /* Text */
+  --color-cream: #f3ead7; /* main text */
+  --color-cream-muted: #c4bcab; /* secondary text */
+  --color-good: #93c79b; /* correct: soft green */
+  --color-bad: #e59a91; /* wrong: soft red */
+  --color-info: #a9c6d8; /* hints that cost no guess: soft blue */
+
+  /* Backgrounds. Add an opacity, e.g. bg-panel/80, to let the globe show. */
+  --color-panel: #303034; /* dark grey behind text */
+  --color-field: #43434a; /* inputs, chips and menus */
+  --color-field-hover: #54545c;
+  --color-line: #5e5e66; /* borders and dividers */
+}

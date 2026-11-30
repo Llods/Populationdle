@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Expanding Ring</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="m-0 h-dvh w-screen overflow-hidden bg-slate-950 text-cream">
+    <!-- The globe canvas fills this container. -->
+    <!-- "isolate" keeps map labels from stacking on top of the panels. -->
+    <main id="globe" class="absolute inset-0 isolate touch-none"></main>
+
+    <p id="error" class="absolute inset-x-4 top-1/2 rounded-lg bg-panel/90 p-4 text-center text-bad" role="alert" hidden></p>
+
+    <header
+      class="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-panel/75 px-4 py-3 backdrop-blur sm:right-auto sm:w-96"
+    >
+      <h1 class="text-lg font-semibold">Expanding Ring</h1>
+      <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+        <dt class="text-cream-muted">Round</dt>
+        <dd id="stat-round">–</dd>
+        <dt class="text-cream-muted">Starting city</dt>
+        <dd id="stat-start">–</dd>
+        <dt class="text-cream-muted">Ring radius</dt>
+        <dd id="stat-ring">–</dd>
+        <dt class="text-cream-muted">Guesses left</dt>
+        <dd id="stat-guesses">–</dd>
+      </dl>
+    </header>
+
+    <!-- No scrolling here: it would clip the suggestion list above the input. -->
+    <section
+      id="panel"
+      class="absolute bottom-11 left-1/2 sm:bottom-6 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-lg bg-panel/80 p-4 text-sm shadow-xl backdrop-blur"
+      aria-label="Your guess"
+      hidden
+    >
+      <p id="far-side-note" class="mb-2 text-amber-200" hidden>
+        This ring reaches the far side of the globe. Drag to see it.
+      </p>
+      <p id="feedback" role="status"></p>
+      <ul id="history" class="mt-2 flex flex-wrap gap-1 empty:hidden" aria-label="Wrong guesses this round"></ul>
+
+      <form id="guess-form" class="mt-3 flex gap-2" novalidate>
+        <div class="relative min-w-0 flex-1">
+          <ul
+            id="suggestions"
+            class="absolute inset-x-0 bottom-full z-10 mb-1 max-h-48 overflow-y-auto rounded border border-line bg-field shadow-lg"
+            role="listbox"
+            aria-label="City suggestions"
+            hidden
+          ></ul>
+          <!-- text-base: smaller text makes iPhones zoom in on focus. -->
+          <input
+            id="guess-input"
+            type="text"
+            class="w-full rounded bg-field/90 px-3 py-2 text-base outline-none placeholder:text-cream-muted focus:ring-2 focus:ring-amber-400"
+            placeholder="Type a city name"
+            aria-label="City name"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="suggestions"
+            aria-expanded="false"
+            autocomplete="off"
+            autocapitalize="words"
+            spellcheck="false"
+            maxlength="80"
+            enterkeyhint="go"
+          />
+        </div>
+        <button type="submit" class="cursor-pointer rounded bg-amber-500 px-4 font-semibold text-panel hover:bg-amber-400">
+          Guess
+        </button>
+      </form>
+
+      <div id="answer" class="mt-3" hidden>
+        <p id="answer-heading" class="text-cream-muted"></p>
+        <p id="answer-city" class="text-lg font-semibold text-good"></p>
+        <p id="answer-detail" class="text-cream"></p>
+        <p id="answer-includes" class="mt-1 text-cream-muted empty:hidden"></p>
+        <button id="next-button" type="button" aria-describedby="answer-heading answer-city answer-detail answer-includes" class="mt-3 w-full cursor-pointer rounded bg-amber-500 px-3 py-2 font-semibold text-panel hover:bg-amber-400"></button>
+      </div>
+    </section>
+
+    <!-- Both data licenses require these credits, with links. -->
+    <footer class="absolute right-2 bottom-1 left-2 text-center text-[11px] leading-4 text-cream-muted [text-shadow:0_0_3px_black] sm:left-auto sm:text-right">
+      Population:
+      <a class="underline" href="https://www.citypopulation.de/en/world/agglomerations/" target="_blank" rel="noopener">Thomas Brinkhoff: Major Agglomerations of the World</a>
+      · Locations:
+      <a class="underline" href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>,
+      <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    </footer>
+
+    <dialog
+      id="results"
+      class="m-auto max-h-[96dvh] w-[min(32rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg bg-panel/90 p-5 text-sm text-cream backdrop-blur backdrop:bg-black/50"
+      aria-labelledby="results-title"
+    >
+      <h2 id="results-title" class="text-xl font-semibold">Game over</h2>
+      <p id="results-score" class="mt-1 text-cream"></p>
+      <table class="mt-3 w-full text-left">
+        <thead class="text-xs text-cream-muted">
+          <tr>
+            <th class="pr-3 font-normal">Round</th>
+            <th class="pr-3 font-normal">Answer</th>
+            <th class="pr-3 text-right font-normal">Population</th>
+            <th class="font-normal">Result</th>
+          </tr>
+        </thead>
+        <tbody id="results-rows"></tbody>
+      </table>
+      <section class="mt-4 rounded-lg border border-line bg-field/60 p-3" aria-labelledby="share-title">
+        <h3 id="share-title" class="font-semibold">Share Results</h3>
+        <pre id="share-text" class="mt-2 font-sans leading-snug whitespace-pre-wrap select-all"></pre>
+        <div class="mt-2 flex gap-2">
+          <button id="copy-button" type="button" class="flex-1 cursor-pointer rounded bg-field-hover px-3 py-1.5 font-semibold hover:bg-line">
+            Copy
+          </button>
+          <button id="share-button" type="button" class="flex-1 cursor-pointer rounded bg-field-hover px-3 py-1.5 font-semibold hover:bg-line" hidden>
+            Share…
+          </button>
+        </div>
+        <p id="share-status" class="mt-1 text-cream-muted empty:hidden" role="status"></p>
+      </section>
+      <button id="play-again" type="button" class="mt-4 w-full cursor-pointer rounded bg-amber-500 px-3 py-2 font-semibold text-panel hover:bg-amber-400">
+        Play Again
+      </button>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
