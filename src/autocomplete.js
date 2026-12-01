@@ -51,7 +51,7 @@ export function createAutocomplete(input, list, { suggest, suggestedPart }) {
           'cursor-pointer px-3 py-1.5 hover:bg-field-hover aria-selected:bg-field-hover';
         item.textContent = city.name;
         const country = document.createElement('span');
-        country.className = 'ml-2 text-cream-muted';
+        country.className = 'ml-2 text-fg-muted';
         // Say why a city is listed when the typed text isn't in its name.
         const part = suggestedPart(city, input.value);
         country.textContent = part ? `${city.country} · includes ${part}` : city.country;

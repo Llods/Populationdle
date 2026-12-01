@@ -18,6 +18,7 @@ Coordinates and alternate names: GeoNames (https://www.geonames.org), CC BY 4.0.
 import io
 import json
 import re
+import shutil
 import sys
 import unicodedata
 import zipfile
@@ -157,6 +158,24 @@ def read_places(folder):
     return places
 
 
+def country_code(area, codes, rules):
+    """The two-letter code of the area's country as the page lists it."""
+    return (rules["countryCodes"].get(area["country"]) or codes[area["country"]]).lower()
+
+
+def copy_flags(codes_in_use):
+    """Copy the flag images the game needs from the flag-icons package (MIT)."""
+    package = ROOT / "node_modules" / "flag-icons"
+    if not package.is_dir():
+        sys.exit("Run npm install first: the flag images come from flag-icons.")
+    target = ROOT / "public" / "flags"
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    for code in sorted(codes_in_use):
+        shutil.copy(package / "flags" / "4x3" / f"{code}.svg", target)
+    shutil.copy(package / "LICENSE", target)
+
+
 def find_place(area, places, codes, rules):
     """The GeoNames place that gives an area its position, or None."""
     code = rules["countryCodes"].get(area["country"]) or codes.get(area["country"])
@@ -248,6 +267,7 @@ def main():
         city = {
             "id": f'{re.sub(r"[^a-z0-9]+", "-", plain(name).lower()).strip("-")}-{match_key(country)}',
             "name": name, "country": country,
+            "countryCode": country_code(area, codes, rules),
             "lat": round(area["place"]["lat"], 4), "lng": round(area["place"]["lng"], 4),
             "population": area["population"], "aliases": aliases,
         }
@@ -258,7 +278,9 @@ def main():
     rows = ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cities)
     output = ROOT / "src" / "data" / "cities.json"
     output.write_text(f"[\n{rows}\n]\n", "utf-8")
-    print(f"Wrote {len(cities)} urban areas to {output}")
+    flags = {city["countryCode"] for city in cities}
+    copy_flags(flags)
+    print(f"Wrote {len(cities)} urban areas to {output} and {len(flags)} flags")
 
 
 if __name__ == "__main__":

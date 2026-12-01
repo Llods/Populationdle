@@ -3,11 +3,15 @@ import { easeInOut, viewBetween } from './camera.js';
 import { kmToRadians } from './geo.js';
 import { markerLabel } from './markers.js';
 
+// The glow around the globe, matched to the terminal theme.
+const ATMOSPHERE_COLOR = '#35e0b0';
+
 // Textures live in public/textures (copied from the three-globe examples).
 const TEXTURES = `${import.meta.env.BASE_URL}textures/`;
 
 // Camera height is measured in globe radii above the surface (0 = on the ground).
-const MIN_ALTITUDE = 0.15;
+// 0.08 is about 500 km up, near the limit of the zoomed-in imagery's detail.
+const MIN_ALTITUDE = 0.08;
 const MAX_ALTITUDE = 4;
 
 /**
@@ -18,9 +22,16 @@ export function createGlobe(container) {
   const globe = new Globe(container)
     .globeImageUrl(`${TEXTURES}earth-blue-marble.jpg`)
     .bumpImageUrl(`${TEXTURES}earth-topology.png`)
-    .backgroundImageUrl(`${TEXTURES}night-sky.png`)
+    // See-through, so the page's grid shows behind the globe.
+    .backgroundColor('rgba(0,0,0,0)')
+    .atmosphereColor(ATMOSPHERE_COLOR)
+    .atmosphereAltitude(0.18)
     .width(container.clientWidth)
     .height(container.clientHeight);
+
+  const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+  globe.renderer().setPixelRatio(pixelRatio);
+  globe.postProcessingComposer().setPixelRatio(pixelRatio);
 
   const controls = globe.controls();
   const radius = globe.getGlobeRadius();
@@ -38,10 +49,10 @@ export function createGlobe(container) {
 
 // Pin and text colors for each kind of marker (see markers.js).
 const MARKER_STYLES = {
-  start: { pin: 'bg-orange-400', text: 'text-cream' },
-  correct: { pin: 'bg-good', text: 'text-good' },
-  wrong: { pin: 'bg-bad', text: 'text-bad' },
-  missed: { pin: 'bg-cream', text: 'text-cream' },
+  start: { pin: 'bg-cyan ring-cyan/35', text: 'text-cyan border-cyan/60' },
+  correct: { pin: 'bg-good ring-good/35', text: 'text-good border-good/60' },
+  wrong: { pin: 'bg-bad ring-bad/35', text: 'text-bad border-bad/60' },
+  missed: { pin: 'bg-fg ring-fg/35', text: 'text-fg border-fg/50' },
 };
 
 /**
@@ -56,11 +67,12 @@ function createMarker(marker) {
   root.dataset.kind = marker.kind;
 
   const pin = document.createElement('div');
-  pin.className = `absolute size-3.5 -translate-1/2 rounded-full border-2 border-panel ${style.pin}`;
+  // A dot with a halo, like a tracked target.
+  pin.className = `absolute size-3.5 -translate-1/2 rounded-full border-2 border-panel ring-4 ${style.pin}`;
 
-  // The grey backing keeps colored text readable over any terrain.
+  // The dark backing keeps colored text readable over any terrain.
   const label = document.createElement('div');
-  label.className = `absolute bottom-2.5 -translate-x-1/2 rounded bg-panel/80 px-1.5 py-0.5 text-[15px] leading-tight font-bold whitespace-nowrap ${style.text}`;
+  label.className = `absolute bottom-3.5 -translate-x-1/2 border bg-panel/85 px-1.5 py-0.5 text-[13px] leading-tight font-bold whitespace-nowrap ${style.text}`;
   label.textContent = markerLabel(marker);
 
   root.append(pin, label);
@@ -111,12 +123,34 @@ function ringView(globe, city, radiusKm, { top = 0, bottom = 0 } = {}) {
   return { lat: city.lat, lng: city.lng, altitude };
 }
 
+// The title screen's slow turn: 1 is one revolution a minute.
+const SPIN_SPEED = 0.8;
+// How much of the globe the title screen shows.
+const TITLE_LATITUDE = 20;
+const TITLE_ALTITUDE = 2.3;
+
+// Explore mode's opening height, and how close it lets the camera come. The
+// tallest population peak reaches 0.35, so the camera must stay above that.
+const EXPLORE_ALTITUDE = 2.2;
+const EXPLORE_MIN_ALTITUDE = 0.55;
+const EXPLORE_GLIDE_MS = 900;
+
 // How long the camera takes to move out to a new ring.
 const GLIDE_MS = 3200;
+// How long the flight from the title screen to the starting city takes.
+const FLY_IN_MS = 2200;
+
+// Drawing the globe is the heaviest work in the game. A Retina screen would
+// have it draw 4 pixels for every 1 of a standard screen; this caps it.
+const MAX_PIXEL_RATIO = 1.5;
+
+// Respect the system setting that asks apps to cut down on motion.
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Moves the camera for a game: `jump` sets a new game's opening view at once,
- * and `glide` eases out to a bigger ring. Nothing else moves the camera, and a
+ * Moves the camera: `showcase` spins the globe behind the title screen and
+ * `flyIn` takes it from there to a new game's start. In a game, `jump` sets a
+ * new game's view at once, and `glide` eases out to a bigger ring. Nothing else moves the camera in a game, and a
  * drag, scroll or pinch stops a glide so the player always has control.
  */
 export function createCameraDirector(globe) {
@@ -125,32 +159,117 @@ export function createCameraDirector(globe) {
   // Fired by the globe's controls only when the player takes hold of it.
   globe.controls().addEventListener('start', stop);
 
+  /** Call `draw` with t going from 0 to 1 over `ms`, then call `done`. */
+  const animate = (ms, draw, done) => {
+    let startTime;
+    const step = (now) => {
+      startTime ??= now;
+      const t = Math.min(1, (now - startTime) / ms);
+      draw(t);
+      if (t < 1) frame = requestAnimationFrame(step);
+      else done?.();
+    };
+    frame = requestAnimationFrame(step);
+  };
+
+  const setClosest = (altitude) => {
+    globe.controls().minDistance = globe.getGlobeRadius() * (1 + altitude);
+  };
+
+  // The height that shows the same amount of globe on a narrow screen.
+  const wideView = (altitude) => {
+    const narrowness = Math.max(1, 1 / globe.camera().aspect);
+    return Math.min(MAX_ALTITUDE, altitude * Math.sqrt(narrowness));
+  };
+
+  const stopSpinning = () => {
+    const controls = globe.controls();
+    controls.autoRotate = false;
+    // "Damping" would let the spin coast on and push the next view off
+    // center. One update without it uses up the leftover motion.
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+  };
+
   return {
+    /** The title screen's view: the whole globe, slowly turning. */
+    showcase() {
+      stop();
+      stopSpinning();
+      setClosest(MIN_ALTITUDE); // undo Explore mode's limit
+      globe.globeOffset([0, 0]);
+      globe.pointOfView({
+        lat: TITLE_LATITUDE,
+        lng: globe.pointOfView().lng,
+        // Pull back on narrow screens, so more than a patch of globe shows.
+        altitude: wideView(TITLE_ALTITUDE),
+      });
+      // Held still for people who ask for less motion.
+      const controls = globe.controls();
+      controls.autoRotateSpeed = SPIN_SPEED;
+      controls.autoRotate = !reducedMotion();
+    },
+
+    /**
+     * Explore mode's view: the whole globe, held still so bars are easy to
+     * point at. The player can turn it and zoom in.
+     */
+    explore() {
+      stop();
+      stopSpinning();
+      const from = globe.pointOfView();
+      const to = { lat: from.lat, lng: from.lng, altitude: wideView(EXPLORE_ALTITUDE) };
+      if (reducedMotion()) globe.pointOfView(to);
+      else animate(EXPLORE_GLIDE_MS, (t) => globe.pointOfView(viewBetween(from, to, easeInOut(t))));
+      setClosest(EXPLORE_MIN_ALTITUDE);
+    },
+
     jump(city, radiusKm, insets = { top: 0, bottom: 0 }) {
       stop();
+      stopSpinning();
       // Shift the globe to sit between the panels. A positive offset moves it
-      // down. This is set only here, since changing it later would jolt.
+      // down.
       globe.globeOffset([0, (insets.top - insets.bottom) / 2]);
       globe.pointOfView(ringView(globe, city, radiusKm, insets));
+    },
+
+    /**
+     * The start of a game from the title screen: glide from the spinning globe
+     * down to the starting city. Resolves on arrival.
+     */
+    flyIn(city, radiusKm, insets = { top: 0, bottom: 0 }) {
+      stop();
+      stopSpinning();
+      const offset = (insets.top - insets.bottom) / 2;
+      const to = ringView(globe, city, radiusKm, insets);
+      if (reducedMotion()) {
+        globe.globeOffset([0, offset]);
+        globe.pointOfView(to);
+        return Promise.resolve();
+      }
+      const from = globe.pointOfView();
+      return new Promise((resolve) => {
+        animate(FLY_IN_MS, (t) => {
+          // Turn to face the city a little sooner than the zoom finishes, so
+          // it doesn't sweep past while the camera is already close.
+          const center = viewBetween(from, to, easeInOut(Math.min(1, t / 0.75)));
+          const { altitude } = viewBetween(from, to, easeInOut(t));
+          globe.globeOffset([0, offset * easeInOut(t)]);
+          globe.pointOfView({ lat: center.lat, lng: center.lng, altitude });
+        }, resolve);
+      });
     },
 
     glide(city, radiusKm, insets) {
       stop();
       const to = ringView(globe, city, radiusKm, insets);
-      // Respect the system setting that asks apps to cut down on motion.
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (reducedMotion()) {
         globe.pointOfView(to);
         return;
       }
       const from = globe.pointOfView();
-      let startTime;
-      const step = (now) => {
-        startTime ??= now;
-        const t = Math.min(1, (now - startTime) / GLIDE_MS);
-        globe.pointOfView(viewBetween(from, to, easeInOut(t)));
-        if (t < 1) frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
+      animate(GLIDE_MS, (t) => globe.pointOfView(viewBetween(from, to, easeInOut(t))));
     },
   };
 }

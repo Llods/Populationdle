@@ -1,46 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { feedbackFor, outcomeText } from '../src/messages.js';
+import { feedbackFor, formatDate } from '../src/messages.js';
 
-const start = { name: 'Start' };
-const ring = { innerKm: 950, outerKm: 1850 };
-const miss = (zone, distanceKm, extra = {}) =>
-  feedbackFor(
-    { type: 'wrong', zone, distanceKm, population: 'larger', guessesLeft: 1, city: { name: 'Town', population: 1234567 }, ...extra },
-    ring,
-    start,
-  ).text;
+const miss = (zone, population = 'smaller', extra = {}) =>
+  feedbackFor({ type: 'wrong', zone, population, city: { name: 'Town', population: 1 }, ...extra }).text;
 
-test('distances just past an edge never read as being on the edge', () => {
-  assert.match(miss('too-far', 1850.2), /is 1,851 km from Start: too far\. The ring ends at 1,850 km/);
-  assert.match(miss('too-close', 949.8), /is 949 km from Start: too close\. The ring starts beyond 950 km/);
+test('a guess outside the ring gets the short message, with no numbers', () => {
+  for (const zone of ['too-far', 'too-close']) {
+    assert.equal(miss(zone), 'The answer is not in the ring! It has fewer people than the answer.');
+  }
+  assert.equal(miss('too-far', 'larger'), 'The answer is not in the ring! It has more people than the answer.');
 });
 
-test('miss messages give population, comparison and guesses left', () => {
-  const text = miss('inside', 1200.4);
-  assert.match(text, /Town \(1,234,567 people\) is 1,200 km/);
-  assert.match(text, /more people than the answer/);
-  assert.match(text, /1 guess left\.$/);
+test('a wrong guess inside the ring does not claim to be outside it', () => {
+  assert.equal(miss('inside'), 'That city is in the ring, but it’s not the answer! It has fewer people than the answer.');
+});
+
+test('the final wrong guess gets the same message', () => {
+  assert.equal(miss('too-far', 'smaller', { type: 'game-over' }), miss('too-far'));
 });
 
 test('a corrected typo is announced', () => {
-  assert.match(miss('inside', 1200, { corrected: true, text: 'Twon' }), /^Read “Twon” as Town\./);
+  assert.match(miss('inside', 'smaller', { corrected: true, text: 'Twon' }), /^Read “Twon” as Town\. /);
 });
 
 test('unknown cities say no guess was used and offer options', () => {
-  const { tone, text } = feedbackFor({ type: 'unknown', text: 'Seul', similar: [{ name: 'Seoul' }] }, ring, start);
+  const { tone, text } = feedbackFor({ type: 'unknown', text: 'Seul', similar: [{ name: 'Seoul' }] });
   assert.equal(tone, 'info');
   assert.match(text, /Did you mean Seoul\? No guess used\./);
 });
 
-test('results table wording', () => {
-  assert.equal(outcomeText({ solved: true, guessesUsed: 2 }), 'Solved (2/3)');
-  assert.equal(outcomeText({ solved: false, guessesUsed: 3 }), 'Missed');
-});
-
 test('typing an included place is explained', () => {
   const city = { name: 'Osaka', population: 17700000 };
-  const say = (extra) => feedbackFor({ type: 'correct', city, partOf: 'Kyoto', ...extra }, ring, start).text;
+  const say = (extra) => feedbackFor({ type: 'correct', city, partOf: 'Kyoto', ...extra }).text;
   assert.equal(say({}), 'Kyoto is counted as part of the Osaka area.');
   assert.equal(say({ corrected: true, text: 'Kyotto' }), 'Read “Kyotto” as Kyoto. Kyoto is counted as part of the Osaka area.');
+});
+
+test('the info card date reads like "Dec 1, 2026"', () => {
+  assert.equal(formatDate(new Date(2026, 11, 1, 0, 5)), 'Dec 1, 2026');
+  assert.equal(formatDate(new Date(2027, 8, 30, 23, 55)), 'Sep 30, 2027');
 });

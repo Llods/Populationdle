@@ -27,5 +27,22 @@ export function haversineKm(a, b) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * The compass bearing (0 to 360, 0 is north) you'd set off on from `from` to
+ * follow the shortest path to `to`. On the globe, seen from above `from` with
+ * north up, this is the direction `to` lies on screen. Over long distances it
+ * can differ a lot from the direction on a flat map.
+ */
+export function bearingDegrees(from, to) {
+  const latFrom = toRadians(from.lat);
+  const latTo = toRadians(to.lat);
+  const deltaLng = toRadians(to.lng - from.lng);
+  const east = Math.sin(deltaLng) * Math.cos(latTo);
+  const north =
+    Math.cos(latFrom) * Math.sin(latTo) -
+    Math.sin(latFrom) * Math.cos(latTo) * Math.cos(deltaLng);
+  return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+}
+
 /** Convert a surface distance to the angle (radians) it spans at the center. */
 export const kmToRadians = (km) => km / EARTH_RADIUS_KM;

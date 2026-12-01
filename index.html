@@ -3,40 +3,66 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Expanding Ring</title>
+    <title>POPULATION.DLE</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body class="m-0 h-dvh w-screen overflow-hidden bg-slate-950 text-cream">
+  <body class="m-0 h-dvh w-screen overflow-hidden text-fg">
     <!-- The globe canvas fills this container. -->
     <!-- "isolate" keeps map labels from stacking on top of the panels. -->
     <main id="globe" class="absolute inset-0 isolate touch-none"></main>
+    <div class="scanlines" aria-hidden="true"></div>
 
-    <p id="error" class="absolute inset-x-4 top-1/2 rounded-lg bg-panel/90 p-4 text-center text-bad" role="alert" hidden></p>
+    <p id="error" class="term-panel absolute inset-x-4 top-1/2 bg-panel/95 p-4 text-center text-bad" role="alert" hidden></p>
 
-    <header
-      class="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-panel/75 px-4 py-3 backdrop-blur sm:right-auto sm:w-96"
+    <!-- Game info, upper left. On windows narrower than
+         1024px it's a compact strip across the top, so it can't cover the ring. -->
+    <aside
+      id="info"
+      class="term-panel pointer-events-none absolute inset-x-3 top-3 bg-panel/85 px-3 py-2 lg:px-4 lg:py-3 lg:right-auto lg:top-4 lg:left-4 lg:w-56"
+      aria-label="Game info"
+      hidden
     >
-      <h1 class="text-lg font-semibold">Expanding Ring</h1>
-      <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-        <dt class="text-cream-muted">Round</dt>
-        <dd id="stat-round">–</dd>
-        <dt class="text-cream-muted">Starting city</dt>
-        <dd id="stat-start">–</dd>
-        <dt class="text-cream-muted">Ring radius</dt>
-        <dd id="stat-ring">–</dd>
-        <dt class="text-cream-muted">Guesses left</dt>
-        <dd id="stat-guesses">–</dd>
+      <p class="term-title mb-3 max-lg:hidden">
+        <time id="info-date"></time><span aria-hidden="true"><span class="live-dot"></span>Live</span>
+      </p>
+      <dl class="grid grid-cols-[auto_1fr_auto] gap-x-4 gap-y-1 lg:grid-cols-1 lg:gap-y-3">
+        <!-- The score comes first and biggest, with the circle's prize. -->
+        <div class="col-span-3 flex items-end justify-between gap-3 border-b border-line pb-1 lg:col-span-1 lg:block lg:pb-3">
+          <div>
+            <dt class="term-label">Score</dt>
+            <dd id="stat-score" class="glow text-3xl leading-tight font-bold text-accent tabular-nums lg:text-5xl">0</dd>
+          </div>
+          <div class="text-right lg:mt-2 lg:text-left">
+            <dt id="stat-prize-label" class="term-label">This circle</dt>
+            <dd id="stat-prize" class="text-lg leading-tight font-bold text-cyan tabular-nums">–</dd>
+          </div>
+        </div>
+        <div>
+          <dt class="term-label">Round</dt>
+          <dd id="stat-round" class="text-xs lg:text-sm">–</dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="term-label">From</dt>
+          <dd id="stat-start" class="text-xs lg:text-sm break-words">–</dd>
+        </div>
+        <div>
+          <dt class="term-label">Ring</dt>
+          <dd id="stat-ring" class="text-xs lg:text-sm whitespace-nowrap">–</dd>
+        </div>
       </dl>
-    </header>
+    </aside>
 
     <!-- No scrolling here: it would clip the suggestion list above the input. -->
     <section
       id="panel"
-      class="absolute bottom-11 left-1/2 sm:bottom-6 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-lg bg-panel/80 p-4 text-sm shadow-xl backdrop-blur"
+      class="term-panel absolute bottom-11 left-1/2 max-[359px]:bottom-14 lg:bottom-6 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 bg-panel/90 p-4 pb-[15px] text-sm"
       aria-label="Your guess"
       hidden
     >
-      <p id="far-side-note" class="mb-2 text-amber-200" hidden>
+      <p class="term-title mb-3" aria-hidden="true">
+        <span>Enter target</span><span><span class="live-dot"></span>Secure link</span>
+      </p>
+      <p id="far-side-note" class="mb-2 text-cyan" hidden>
         This ring reaches the far side of the globe. Drag to see it.
       </p>
       <p id="feedback" role="status"></p>
@@ -46,16 +72,18 @@
         <div class="relative min-w-0 flex-1">
           <ul
             id="suggestions"
-            class="absolute inset-x-0 bottom-full z-10 mb-1 max-h-48 overflow-y-auto rounded border border-line bg-field shadow-lg"
+            class="absolute inset-x-0 bottom-full z-10 mb-1 max-h-48 overflow-y-auto border border-accent bg-field shadow-lg"
             role="listbox"
             aria-label="City suggestions"
             hidden
           ></ul>
+          <!-- A command-line prompt in front of the box. -->
+          <span class="pointer-events-none absolute top-2 left-3 text-base text-accent" aria-hidden="true">&gt;</span>
           <!-- text-base: smaller text makes iPhones zoom in on focus. -->
           <input
             id="guess-input"
             type="text"
-            class="w-full rounded bg-field/90 px-3 py-2 text-base outline-none placeholder:text-cream-muted focus:ring-2 focus:ring-amber-400"
+            class="w-full border border-line bg-field/90 py-[7px] pr-2 pl-8 text-base text-fg caret-accent outline-none placeholder:text-fg-muted focus:border-accent focus:shadow-[0_0_12px_rgb(70_230_138/0.35)]"
             placeholder="Type a city name"
             aria-label="City name"
             role="combobox"
@@ -69,64 +97,111 @@
             enterkeyhint="go"
           />
         </div>
-        <button type="submit" class="cursor-pointer rounded bg-amber-500 px-4 font-semibold text-panel hover:bg-amber-400">
-          Guess
-        </button>
+        <button type="submit" class="term-btn term-btn-solid px-4">Guess</button>
       </form>
 
+      <!-- Hint and skip on the left, health bar on the right. -->
+      <div class="mt-2 flex min-h-8 items-center gap-2 max-[359px]:mb-[18px]">
+        <button id="hint-button" type="button" class="term-btn px-2 py-1 text-xs leading-5">
+          💡 Hint
+        </button>
+        <button id="skip-button" type="button" class="term-btn term-btn-quiet px-2 py-1 text-xs leading-5">
+          Skip ⏭
+        </button>
+        <!-- One slot per life (hud.js adds them). -->
+        <div id="lives" class="ml-auto flex h-[18px] min-w-0 flex-1 justify-end gap-[3px] pr-1" role="img"></div>
+      </div>
+      <p id="hint-text" class="mt-1 font-semibold text-cyan empty:hidden" role="status"></p>
+
       <div id="answer" class="mt-3" hidden>
-        <p id="answer-heading" class="text-cream-muted"></p>
+        <p id="answer-heading" class="text-fg-muted"></p>
         <p id="answer-city" class="text-lg font-semibold text-good"></p>
-        <p id="answer-detail" class="text-cream"></p>
-        <p id="answer-includes" class="mt-1 text-cream-muted empty:hidden"></p>
-        <button id="next-button" type="button" aria-describedby="answer-heading answer-city answer-detail answer-includes" class="mt-3 w-full cursor-pointer rounded bg-amber-500 px-3 py-2 font-semibold text-panel hover:bg-amber-400"></button>
+        <p id="answer-detail" class="text-fg"></p>
+        <p id="answer-includes" class="mt-1 text-fg-muted empty:hidden"></p>
+        <button id="next-button" type="button" aria-describedby="answer-heading answer-city answer-detail answer-includes" class="term-btn term-btn-solid mt-3 w-full px-3 py-2"></button>
       </div>
     </section>
 
-    <!-- Both data licenses require these credits, with links. -->
-    <footer class="absolute right-2 bottom-1 left-2 text-center text-[11px] leading-4 text-cream-muted [text-shadow:0_0_3px_black] sm:left-auto sm:text-right">
+    <!-- Data and imagery credits. The data licenses require theirs, with links. -->
+    <footer class="absolute right-2 bottom-1 left-2 text-center text-[9px] leading-3 tracking-tight text-fg-muted [text-shadow:0_0_3px_black] lg:left-auto lg:text-right lg:text-[11px] lg:leading-4">
       Population:
       <a class="underline" href="https://www.citypopulation.de/en/world/agglomerations/" target="_blank" rel="noopener">Thomas Brinkhoff: Major Agglomerations of the World</a>
       · Locations:
       <a class="underline" href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>,
       <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+      · Imagery:
+      <a class="underline" href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener" title="We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).">NASA GIBS</a>
     </footer>
 
     <dialog
       id="results"
-      class="m-auto max-h-[96dvh] w-[min(32rem,calc(100%-1.5rem))] overflow-y-auto rounded-lg bg-panel/90 p-5 text-sm text-cream backdrop-blur backdrop:bg-black/50"
+      class="term-panel m-auto max-h-[96dvh] w-[min(24rem,calc(100%-1.5rem))] overflow-y-auto bg-panel/95 p-5 text-center text-sm text-fg backdrop:bg-black/60"
       aria-labelledby="results-title"
     >
-      <h2 id="results-title" class="text-xl font-semibold">Game over</h2>
-      <p id="results-score" class="mt-1 text-cream"></p>
-      <table class="mt-3 w-full text-left">
-        <thead class="text-xs text-cream-muted">
-          <tr>
-            <th class="pr-3 font-normal">Round</th>
-            <th class="pr-3 font-normal">Answer</th>
-            <th class="pr-3 text-right font-normal">Population</th>
-            <th class="font-normal">Result</th>
-          </tr>
-        </thead>
-        <tbody id="results-rows"></tbody>
-      </table>
-      <section class="mt-4 rounded-lg border border-line bg-field/60 p-3" aria-labelledby="share-title">
-        <h3 id="share-title" class="font-semibold">Share Results</h3>
-        <pre id="share-text" class="mt-2 font-sans leading-snug whitespace-pre-wrap select-all"></pre>
-        <div class="mt-2 flex gap-2">
-          <button id="copy-button" type="button" class="flex-1 cursor-pointer rounded bg-field-hover px-3 py-1.5 font-semibold hover:bg-line">
-            Copy
-          </button>
-          <button id="share-button" type="button" class="flex-1 cursor-pointer rounded bg-field-hover px-3 py-1.5 font-semibold hover:bg-line" hidden>
-            Share…
-          </button>
-        </div>
-        <p id="share-status" class="mt-1 text-cream-muted empty:hidden" role="status"></p>
-      </section>
-      <button id="play-again" type="button" class="mt-4 w-full cursor-pointer rounded bg-amber-500 px-3 py-2 font-semibold text-panel hover:bg-amber-400">
-        Play Again
-      </button>
+      <p class="term-title mb-4" aria-hidden="true">
+        <span>Mission debrief</span><span id="results-mode"></span>
+      </p>
+      <h2 id="results-title" class="term-label">Final score</h2>
+      <p class="mt-1">
+        <span id="results-score" class="glow text-5xl font-bold text-accent tabular-nums"></span>
+        <span id="results-max" class="text-fg-muted"></span>
+      </p>
+      <p class="mt-3 flex flex-wrap justify-center gap-x-4 font-semibold">
+        <span id="results-correct" class="text-good"></span>
+        <span id="results-incorrect" class="text-bad"></span>
+        <span id="results-skipped" class="text-fg-muted empty:hidden"></span>
+      </p>
+      <ul id="results-guesses" class="mt-4 divide-y divide-line border-y border-line text-left" aria-label="Your guesses and points by circle"></ul>
+      <div class="mt-5 flex gap-2">
+        <!-- Unlimited only: the daily game is the same all day. -->
+        <button id="play-again" type="button" class="term-btn term-btn-solid flex-1 px-3 py-2">
+          Play Again
+        </button>
+        <button id="menu-button" type="button" class="term-btn flex-1 px-3 py-2">
+          Main Menu
+        </button>
+      </div>
     </dialog>
+
+    <!-- The first screen. The globe spins behind it while the game loads. -->
+    <section
+      id="title"
+      class="title-screen fixed inset-0 z-30 flex flex-col items-center justify-center gap-8 px-4"
+      aria-labelledby="game-title"
+    >
+      <h1 id="game-title" class="title-name text-[clamp(1.2rem,6.4vw,4.5rem)] leading-none whitespace-nowrap text-accent">
+        POPULATION.DLE
+      </h1>
+      <div class="flex w-full max-w-xl flex-col gap-3 sm:flex-row sm:gap-4">
+        <button type="button" data-mode="daily" class="term-btn term-btn-solid title-btn flex-1 px-4 py-4 text-lg">
+          Daily
+        </button>
+        <button type="button" data-mode="unlimited" class="term-btn title-btn flex-1 bg-panel/85 px-4 py-4 text-lg">
+          Unlimited
+        </button>
+        <!-- Secondary: a look at the data, not a game. -->
+        <button type="button" data-mode="explore" class="term-btn term-btn-quiet title-btn flex-1 bg-panel/85 px-4 py-4 text-lg">
+          Explore
+        </button>
+      </div>
+    </section>
+
+    <!-- Explore mode: population bars on the globe (explore.js). -->
+    <div id="explore" hidden>
+      <button id="explore-back" type="button" class="term-btn fixed top-3 left-3 z-20 bg-panel/90 px-3 py-2 text-sm sm:top-4 sm:left-4">
+        ← Back to Menu
+      </button>
+    </div>
+    <!-- Follows the cursor. It ignores the pointer, so it can't block a bar or
+         make itself flicker. -->
+    <div id="city-card" class="term-panel pointer-events-none fixed z-20 w-max max-w-[min(20rem,calc(100vw-1rem))] min-w-52 bg-panel/95 px-4 py-3 text-sm text-fg" role="tooltip" hidden>
+      <p data-card="name" class="text-lg leading-tight font-bold text-accent"></p>
+      <p data-card="country" class="mt-1"></p>
+      <dl data-card="rows" class="mt-2 space-y-0.5 border-t border-line pt-2"></dl>
+    </div>
+
+    <!-- Red tint shown for a moment after a wrong guess. -->
+    <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

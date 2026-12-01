@@ -1,10 +1,14 @@
 // Game state and rules for guessing. No DOM or 3D code here.
 //
 // A game moves through: guessing -> revealed -> (next round) guessing -> ...
-// and after the last round: revealed -> over.
+// and after the last round: revealed -> over. Losing the last life goes
+// straight from guessing to over. Skipping a round goes straight from guessing
+// to the next round (or to over).
 import { haversineKm } from './geo.js';
+import { makeHint } from './hints.js';
+import { prizeAfter } from './scoring.js';
 
-export const MAX_GUESSES = 3; // wrong guesses allowed per round
+export const MAX_LIVES = 9; // wrong guesses allowed in a whole game
 
 export function createGame(startCity, rings) {
   return {
@@ -12,15 +16,15 @@ export function createGame(startCity, rings) {
     rings,
     roundIndex: 0,
     status: 'guessing',
+    lives: MAX_LIVES,
     wrongCities: [], // this round only
+    hint: null, // this round's hint, once asked for
     results: [], // one entry per finished round
   };
 }
 
 export const currentRing = (game) => game.rings[game.roundIndex];
-export const guessesLeft = (game) => MAX_GUESSES - game.wrongCities.length;
 export const isLastRound = (game) => game.roundIndex === game.rings.length - 1;
-export const score = (game) => game.results.filter((result) => result.solved).length;
 
 /** Describe where a wrong guess sits compared with the ring and the answer. */
 function describeMiss(game, city) {
@@ -37,20 +41,24 @@ function describeMiss(game, city) {
   return { city, distanceKm, zone, population };
 }
 
-function finishRound(game, solved) {
-  const wrong = game.wrongCities.length;
+function finishRound(game, { correctCity = null, skipped = false } = {}) {
   game.results.push({
     ring: currentRing(game),
-    solved,
-    guessesUsed: solved ? wrong + 1 : wrong,
+    solved: correctCity !== null,
+    correctCity, // what the player got right (may tie with the target)
+    skipped,
     wrongCities: [...game.wrongCities],
+    // Only a solved circle pays out.
+    points: correctCity ? prizeAfter(game.wrongCities.length, game.hint !== null) : 0,
+    hintUsed: game.hint !== null,
   });
   game.status = 'revealed';
 }
 
 /**
  * Apply a typed guess and say what happened, in `type`:
- * - 'correct', 'wrong', 'out-of-guesses': these count as guesses
+ * - 'correct': solves the round
+ * - 'wrong' costs a life; 'game-over' is the wrong guess that costs the last
  * - 'empty', 'unknown', 'start-city', 'repeat': input problems, which cost
  *   nothing
  * - 'ignored': the round isn't accepting guesses
@@ -77,7 +85,7 @@ export function submitGuess(game, text, matcher) {
   if (city.id === game.startCity.id) return { type: 'start-city', city, ...read };
 
   if (isCorrect(city)) {
-    finishRound(game, true);
+    finishRound(game, { correctCity: city });
     return { type: 'correct', city, ...read };
   }
 
@@ -87,9 +95,35 @@ export function submitGuess(game, text, matcher) {
 
   const miss = describeMiss(game, city);
   game.wrongCities.push(city);
-  const left = guessesLeft(game);
-  if (left === 0) finishRound(game, false);
-  return { type: left === 0 ? 'out-of-guesses' : 'wrong', ...miss, ...read, guessesLeft: left };
+  game.lives -= 1;
+  if (game.lives === 0) {
+    finishRound(game);
+    game.status = 'over'; // no more rounds, even if some are left
+  }
+  const type = game.lives === 0 ? 'game-over' : 'wrong';
+  return { type, ...miss, ...read, livesLeft: game.lives };
+}
+
+/**
+ * Give up on this round and go straight on. Costs no life. Returns the skipped
+ * round's result, which holds the answer, or null if nothing can be skipped.
+ */
+export function skipRound(game) {
+  if (game.status !== 'guessing') return null;
+  finishRound(game, { skipped: true });
+  const result = game.results.at(-1);
+  advance(game);
+  return result;
+}
+
+/**
+ * Give this round's hint. There is one per round and it costs no guess; asking
+ * again returns the same one. Returns null if the round isn't being guessed.
+ */
+export function takeHint(game, random = Math.random) {
+  if (game.status !== 'guessing') return null;
+  game.hint ??= makeHint(game.startCity, currentRing(game).target.city, random);
+  return game.hint;
 }
 
 /** Leave the answer screen: start the next round, or end the game. */
@@ -101,5 +135,6 @@ export function advance(game) {
   }
   game.roundIndex += 1;
   game.wrongCities = [];
+  game.hint = null;
   game.status = 'guessing';
 }

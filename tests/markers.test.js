@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import { advance, createGame, submitGuess } from '../src/game.js';
 import { buildMarkers, markerLabel } from '../src/markers.js';
 import { createMatcher } from '../src/match.js';
-import { buildRings } from '../src/rings.js';
+import { tokyoRings } from './fixtures/tokyo-rings.js';
 
 const cities = JSON.parse(readFileSync(new URL('./fixtures/cities-small.json', import.meta.url)));
 const matcher = createMatcher(cities);
 const tokyo = cities.find((c) => c.id === 'tokyo-jp');
-const newGame = () => createGame(tokyo, buildRings(tokyo, cities));
+const newGame = () => createGame(tokyo, tokyoRings(tokyo, cities));
 const shown = (game) => buildMarkers(game).map((m) => `${m.city.name}:${m.kind}`).sort();
 
 test('labels put the population in parentheses, except for the start', () => {
@@ -32,10 +32,13 @@ test('a wrong guess is marked at once and stays in later rounds', () => {
   assert.deepEqual(shown(game), ['London:wrong', 'Seoul:wrong', 'Shanghai:correct', 'Tokyo:start']);
 });
 
-test('after three misses, all are red and the answer is "missed", not "correct"', () => {
+test('after the last life, all misses are red and the answer is "missed"', () => {
   const game = newGame();
-  for (const name of ['Seoul', 'Osaka', 'Paris']) submitGuess(game, name, matcher);
-  assert.deepEqual(shown(game), ['Osaka:wrong', 'Paris:wrong', 'Seoul:wrong', 'Shanghai:missed', 'Tokyo:start']);
+  const names = ['Seoul', 'Osaka', 'Paris', 'London', 'Cairo', 'Lima', 'Moscow', 'Berlin', 'Madrid'];
+  for (const name of names) submitGuess(game, name, matcher);
+  assert.deepEqual(shown(game), [
+    ...names.map((name) => `${name}:wrong`), 'Shanghai:missed', 'Tokyo:start',
+  ].sort());
 });
 
 test('free input mistakes add no markers', () => {

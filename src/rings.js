@@ -4,8 +4,11 @@ import { haversineKm, MAX_DISTANCE_KM } from './geo.js';
 
 export const RULES = {
   rounds: 5,
-  initialRadiusKm: 250,
-  stepKm: 100,
+  minWidthKm: 250, // the first circle is never smaller than this
+  stepKm: 50, // ring widths are multiples of this
+  // In one game, no ring may be more than this much wider than another.
+  // 1 would make them all identical, at the cost of bigger rings.
+  maxWidthRatio: 1.25,
   minCandidates: 3,
 };
 
@@ -36,48 +39,50 @@ export function citiesInRing(measured, innerKm, outerKm) {
 }
 
 /**
- * Build the next ring outside `innerKm`. It starts at the initial radius (first
- * round) or one step past the previous ring, then grows a step at a time until
- * it holds enough candidates.
- *
- * If fewer than `minCandidates` cities remain anywhere beyond `innerKm`, the
- * ring grows only far enough to take in all of them. Returns null if none
- * remain.
+ * Rings whose widths all lie between `baseKm` and `baseKm * maxWidthRatio`,
+ * each as narrow as it can be while holding enough candidates. A ring's width
+ * is the distance between its two edges (for round 1, the circle's radius).
+ * Returns null if some ring can't hold enough within that width.
  */
-export function buildRing(measured, innerKm, rules = RULES) {
-  const remaining = measured.filter(({ distanceKm }) => distanceKm > innerKm);
-  if (remaining.length === 0) return null;
-
-  const needed = Math.min(rules.minCandidates, remaining.length);
-  // `remaining` is nearest first, so this is how far the ring has to reach.
-  const reachKm = remaining[needed - 1].distanceKm;
-
-  let outerKm = innerKm === 0 ? rules.initialRadiusKm : innerKm + rules.stepKm;
-  while (outerKm < reachKm) outerKm += rules.stepKm;
-  // The last step can overshoot half way around the globe.
-  outerKm = Math.min(outerKm, MAX_DISTANCE_KM);
-
-  const candidates = citiesInRing(measured, innerKm, outerKm);
-  return { innerKm, outerKm, candidates, target: candidates[0] };
-}
-
-/**
- * All rings for a game starting at `start`. Ring sizes don't depend on the
- * player's guesses, so they can be worked out up front. The list is shorter
- * than `rules.rounds` only if the dataset runs out of cities.
- */
-export function buildRings(start, cities, rules = RULES) {
-  const measured = measureFrom(start, cities);
+function ringsWithBase(measured, baseKm, rules) {
+  const { rounds, stepKm, maxWidthRatio, minCandidates } = rules;
+  const widestKm = Math.floor((baseKm * maxWidthRatio) / stepKm) * stepKm;
   const rings = [];
   let innerKm = 0;
 
-  while (rings.length < rules.rounds) {
-    const ring = buildRing(measured, innerKm, rules);
-    if (!ring) break;
-    rings.push({ round: rings.length + 1, ...ring });
+  while (rings.length < rounds) {
+    let ring = null;
+    for (let width = baseKm; !ring && width <= widestKm; width += stepKm) {
+      // The last ring can reach half way around the globe, but no farther.
+      const outerKm = Math.min(innerKm + width, MAX_DISTANCE_KM);
+      const candidates = citiesInRing(measured, innerKm, outerKm);
+      if (candidates.length >= minCandidates) {
+        ring = { round: rings.length + 1, innerKm, outerKm, candidates, target: candidates[0] };
+      }
+    }
+    if (!ring) return null;
+    rings.push(ring);
     innerKm = ring.outerKm;
   }
   return rings;
+}
+
+/**
+ * All rings for a game starting at `start`: similar in width from the first
+ * round to the last, and as small as that allows. Ring sizes don't depend on
+ * the player's guesses, so they can be worked out up front. Returns an empty
+ * list if the dataset is too small to fill every round.
+ */
+export function buildRings(start, cities, rules = RULES) {
+  const measured = measureFrom(start, cities);
+  if (measured.length < rules.rounds * rules.minCandidates) return [];
+
+  // Try narrow widths first, so the first set that works is the smallest.
+  for (let base = rules.minWidthKm; base <= MAX_DISTANCE_KM; base += rules.stepKm) {
+    const rings = ringsWithBase(measured, base, rules);
+    if (rings) return rings;
+  }
+  return [];
 }
 
 /**
