@@ -2,7 +2,8 @@
 
 /**
  * One entry per circle reached: its number, the player's guesses in order as
- * `{ name, correct }`, whether it was skipped, and the points it earned.
+ * `{ name, correct }`, whether it was skipped (and if so, the name of the city
+ * that was skipped), and the points it earned.
  */
 export const guessLog = (game) =>
   game.results.map(({ ring, wrongCities, correctCity, skipped, points }) => ({
@@ -13,6 +14,7 @@ export const guessLog = (game) =>
       ...(correctCity ? [{ name: correctCity.name, correct: true }] : []),
     ],
     skipped,
+    skippedCity: skipped ? ring.target.city.name : null,
   }));
 
 /** Totals across the whole game. */

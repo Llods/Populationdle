@@ -1,5 +1,6 @@
 // An accessible suggestion list for a text input (the ARIA "combobox" pattern).
 // It shows names and countries only. Populations would give the answer away.
+import { playSound } from './sound.js';
 
 /**
  * Attach suggestions to `input`, listed in `list`. `suggest(text)` returns the
@@ -36,6 +37,7 @@ export function createAutocomplete(input, list, { suggest, suggestedPart }) {
     // Add the country only when two listed cities share a name.
     const shared = options.filter((other) => other.name === city.name).length > 1;
     input.value = shared ? `${city.name}, ${city.country}` : city.name;
+    playSound('pick');
     close();
   };
 
@@ -77,6 +79,7 @@ export function createAutocomplete(input, list, { suggest, suggestedPart }) {
       event.preventDefault();
       const count = options.length;
       highlight(active < 0 ? (step > 0 ? 0 : count - 1) : (active + step + count) % count);
+      playSound('tick');
     } else if (event.key === 'Enter' && active >= 0) {
       event.preventDefault(); // fill the box instead of submitting
       choose(active);

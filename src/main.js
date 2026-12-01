@@ -12,7 +12,7 @@ import { createMatcher } from './match.js';
 import { feedbackFor, skippedMessage } from './messages.js';
 import { createRingOverlay } from './ringOverlay.js';
 import { buildRings, pickStartCity } from './rings.js';
-import { playWrongSound } from './sound.js';
+import { bindMuteButton, installButtonSounds, playSound } from './sound.js';
 import { createTileLayer } from './tileLayer.js';
 import { createTitleScreen, setGameLocked } from './titleScreen.js';
 
@@ -41,9 +41,12 @@ try {
   /** How the end screen describes this game. */
   const modeSummary = () =>
     mode.type === 'daily'
-      ? { label: `Daily #${dailyNumber(mode.date)} · ${dateKey(mode.date)}`, canReplay: false }
-      : { label: 'Unlimited', canReplay: true };
-  const showResults = () => hud.showResults(game, modeSummary());
+      ? { label: `Daily #${dailyNumber(mode.date)} · ${dateKey(mode.date)}`, isDaily: true }
+      : { label: 'Unlimited', isDaily: false };
+  const showResults = () => {
+    hud.showResults(game, modeSummary());
+    playSound(game.lives === 0 ? 'defeat' : 'victory');
+  };
 
   /** Pins for the start city, wrong guesses and revealed answers. */
   const drawMarkers = () => showMarkers(globe, buildMarkers(game));
@@ -95,7 +98,7 @@ try {
 
     hud.setMessage(feedbackFor(result));
     if (result.type === 'wrong' || result.type === 'game-over') {
-      playWrongSound();
+      playSound('wrong');
       hud.addToHistory(result.city);
       drawMarkers(); // after the last life, this also pins the answer
       hud.showStats(game);
@@ -106,8 +109,10 @@ try {
         endGame(`${feedbackFor(result).text} 💀 Out of lives!`, GAME_OVER_DELAY_MS);
       }
     } else if (result.type === 'correct') {
+      playSound('correct');
       revealAnswer();
     } else {
+      playSound('nope'); // not accepted, and it cost nothing
       hud.selectInput(); // an input problem: make it easy to retype
     }
   };
@@ -143,6 +148,9 @@ try {
   const play = async (type) => {
     mode = type === 'daily' ? { type, date: new Date() } : { type };
     title.hide();
+    // Nothing to click or drag until the flight is over. (From the title
+    // screen it's locked already; from a debrief, it isn't.)
+    setGameLocked(true);
     // Keep the interface dark during the flight.
     document.body.classList.add('booting');
     newGame();
@@ -151,6 +159,7 @@ try {
     await camera.flyIn(...openingView());
     overlay.update(game.startCity, currentRing(game));
     document.body.classList.replace('booting', 'boot-on');
+    playSound('boot');
     // With "reduce motion" on there is no flicker to wait for.
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     await wait(still ? 0 : FLICKER_MS);
@@ -200,6 +209,8 @@ try {
       else if (game.status === 'guessing') startNextRound();
     },
     onPlayAgain: playAgain,
+    // After a daily game: go on to a random one, with the usual flight.
+    onPlayUnlimited: () => play('unlimited').catch(showStartError),
     onMenu: () => {
       hud.hideGame();
       showTitle();
@@ -214,6 +225,8 @@ try {
     title.show();
   };
 
+  installButtonSounds();
+  bindMuteButton(document.querySelector('#mute-button'));
   showTitle();
 } catch (error) {
   showStartError(error);

@@ -59,7 +59,11 @@ bundled from `@fontsource-variable/orbitron`.
   They are worked out in the browser from the date (`src/daily.js`), with no
   server. A new game starts at midnight on the player's own clock. No starting
   city repeats until all of them have had a day. Day 1 is 2026-12-01.
-- **Unlimited:** a random starting city each time, with Play Again.
+- **Unlimited:** a random starting city each time.
+
+The mission debrief offers **Main Menu**, then below it **Play Again** (a new
+random game after an unlimited one; the same daily game again after a daily
+one) and, after a daily game, **Play Unlimited**.
 
 The daily game can be replayed: nothing records that you've played it, and
 reloading the page restarts it. It stays the same only while everyone runs the
@@ -67,8 +71,8 @@ same version: changing the city list, ring rules or hints changes the games.
 `tests/fixtures/first-dailies.json` makes an accidental change fail the tests.
 
 After either button, the globe glides from the title view to the starting city
-(about 2 seconds), then the interface flickers on over about 2 more seconds. With "reduce motion" set, it
-goes straight there with no flicker.
+(about 2 seconds), then the interface flickers on over about 2 more seconds.
+With "reduce motion" set, it goes straight there with no flicker.
 
 ## Explore mode
 
@@ -135,7 +139,15 @@ returns to the title screen.
 - Losing the ninth life ends the game at once. The answer is pinned, and the
   results appear after the damage effect (about a second and a half).
 - With the system "reduce motion" setting on, there's a soft red flash only.
-- A wrong guess also plays a short sound, made in the browser (`src/sound.js`).
+- Sounds are made in the browser (`src/sound.js`), with no audio files: starting
+  a game, the interface switching on, hints, skips, correct and wrong answers,
+  answers that aren't accepted, choosing a suggestion, moving between rounds,
+  the end of a game (a jingle, or a sad one after running out of lives), and a
+  click for other buttons. The speaker button in the top-right corner turns all
+  sound off and on, and the choice is remembered. A button picks its sound with
+  `data-sound` in `index.html`.
+- On the mission debrief, a skipped circle shows its city, such as
+  "Busan (Skipped)".
 - **Skip** gives up on a circle: its answer is pinned and named, and the next
   circle starts at once. It costs no life. Skipping the last circle shows the
   answer for a moment, then the results.

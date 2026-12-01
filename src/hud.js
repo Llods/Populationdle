@@ -40,7 +40,7 @@ function element(tag, text, className = '') {
 }
 
 /** Wire up the HUD. The callbacks fire when the player acts. */
-export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgain, onMenu }) {
+export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgain, onPlayUnlimited, onMenu }) {
   const find = (id) => document.querySelector(`#${id}`);
   const form = find('guess-form');
   const input = find('guess-input');
@@ -70,6 +70,10 @@ export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgai
   find('play-again').addEventListener('click', () => {
     results.close('leave');
     onPlayAgain();
+  });
+  find('play-unlimited').addEventListener('click', () => {
+    results.close('leave');
+    onPlayUnlimited();
   });
   find('menu-button').addEventListener('click', () => {
     results.close('leave');
@@ -285,14 +289,12 @@ export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgai
     },
 
     /**
-     * The end screen: the score, then the guesses behind it. `mode` names the
-     * kind of game; only unlimited games offer to play again.
+     * The end screen: the score, then the guesses behind it. `label` names the
+     * kind of game. After a daily game, Play Unlimited is offered too.
      */
-    showResults(game, { label, canReplay }) {
+    showResults(game, { label, isDaily }) {
       find('results-mode').textContent = label;
-      find('play-again').hidden = !canReplay;
-      // With no replay, the menu button is the main one.
-      find('menu-button').classList.toggle('term-btn-solid', !canReplay);
+      find('play-unlimited').hidden = !isDaily;
       results.returnValue = '';
       find('panel').hidden = true;
       find('info').hidden = true;
@@ -316,7 +318,10 @@ export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgai
               element('span', `${guess.correct ? '✓' : '✗'} ${guess.name}`,
                 guess.correct ? 'text-good' : 'text-bad')),
           );
-          if (entry.skipped) guesses.append(element('span', 'Skipped', 'text-fg-muted'));
+          // The city that was skipped, rather than just the word "Skipped".
+          if (entry.skipped) {
+            guesses.append(element('span', `${entry.skippedCity} (Skipped)`, 'text-fg-muted'));
+          }
           const points = element('span', `+${formatNumber(entry.points)}`,
             `font-bold tabular-nums ${entry.points ? 'text-good' : 'text-fg-muted'}`);
           row.append(
@@ -329,7 +334,7 @@ export function createHud(matcher, { onGuess, onHint, onSkip, onNext, onPlayAgai
       );
       results.showModal();
       // Start at the top on short screens.
-      find(canReplay ? 'play-again' : 'menu-button').focus({ preventScroll: true });
+      find('play-again').focus({ preventScroll: true });
       results.scrollTop = 0;
     },
   };

@@ -115,9 +115,9 @@ test('the final list shows each guess in order, marked right or wrong', () => {
   skipRound(game);
   solve(game);
   assert.deepEqual(guessLog(game), [
-    { round: 1, points: 850, skipped: false, guesses: [{ name: 'Seoul', correct: false }, { name: 'Shanghai', correct: true }] },
-    { round: 2, points: 0, skipped: true, guesses: [{ name: 'London', correct: false }] },
-    { round: 3, points: 1000, skipped: false, guesses: [{ name: 'Dhaka', correct: true }] },
+    { round: 1, points: 850, skipped: false, skippedCity: null, guesses: [{ name: 'Seoul', correct: false }, { name: 'Shanghai', correct: true }] },
+    { round: 2, points: 0, skipped: true, skippedCity: 'Manila', guesses: [{ name: 'London', correct: false }] },
+    { round: 3, points: 1000, skipped: false, skippedCity: null, guesses: [{ name: 'Dhaka', correct: true }] },
   ]);
   assert.deepEqual(guessCounts(game), { correct: 2, incorrect: 2 });
 });
