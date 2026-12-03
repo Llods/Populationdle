@@ -16,14 +16,6 @@ const SLICE_MARGIN_DEGREES = 5;
 export const firstLetter = (name) =>
   name.normalize('NFD').match(/\p{L}/u)[0].toUpperCase();
 
-/** A population rounded to two figures, in words: "about 18 million". */
-export function roughPopulation(population) {
-  const rounded = Number(population.toPrecision(2));
-  return rounded >= 1_000_000
-    ? `about ${rounded / 1_000_000} million`
-    : `about ${new Intl.NumberFormat('en-US').format(rounded)}`;
-}
-
 /**
  * The middle of a slice that contains `bearing`. It is shifted by a random
  * amount, because a slice always centered on the answer would give away its
@@ -80,13 +72,6 @@ export const HINTS = [
       guide: { kind: 'distance', km: distanceKm },
     }),
   },
-  {
-    type: 'population',
-    weight: 1,
-    make: ({ answer }) => ({
-      text: `The answer has ${roughPopulation(answer.population)} people.`,
-    }),
-  },
 ];
 
 /** Pick one entry, each with a chance in proportion to its weight. */
@@ -96,9 +81,12 @@ export function pickWeighted(entries, random) {
   return entries.find((entry) => (left -= entry.weight) < 0) ?? entries.at(-1);
 }
 
-/** A random hint, `{ type, text, ... }`. `random` is injectable for tests. */
-export function makeHint(start, answer, random = Math.random) {
-  const hint = pickWeighted(HINTS, random);
+/**
+ * A random hint, `{ type, text, ... }`. `random` is injectable for tests.
+ * `exclude` lists hint types to leave out.
+ */
+export function makeHint(start, answer, random = Math.random, { exclude = [] } = {}) {
+  const hint = pickWeighted(HINTS.filter((entry) => !exclude.includes(entry.type)), random);
   const distanceKm = haversineKm(start, answer);
   return { type: hint.type, ...hint.make({ start, answer, distanceKm, random }) };
 }

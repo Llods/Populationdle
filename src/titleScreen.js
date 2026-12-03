@@ -9,8 +9,8 @@ export function setGameLocked(locked) {
 }
 
 /**
- * Wire up the title screen. `onChoose` is given 'daily', 'unlimited' or
- * 'explore'.
+ * Wire up the title screen. `onChoose` is given 'daily', 'unlimited',
+ * 'custom' or 'explore'.
  * Returns functions to show and hide it.
  */
 export function createTitleScreen(onChoose) {

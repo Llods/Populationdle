@@ -87,11 +87,15 @@ export function buildRings(start, cities, rules = RULES) {
 
 /**
  * Choose a random starting city that can play every round, trying others if
- * one can't. `excludeId` avoids repeating the last game's start. `random` is
- * injectable so tests can control the choice.
+ * one can't. `excludeId` avoids repeating the last game's start. `from` limits
+ * the choice to some of the cities (all of them still count for the rings).
+ * `random` is injectable so tests can control the choice.
  */
-export function pickStartCity(cities, { rules = RULES, random = Math.random, excludeId } = {}) {
-  const untried = cities.filter((city) => city.id !== excludeId);
+export function pickStartCity(
+  cities,
+  { rules = RULES, random = Math.random, excludeId, from = cities } = {},
+) {
+  const untried = from.filter((city) => city.id !== excludeId);
   while (untried.length > 0) {
     const [city] = untried.splice(Math.floor(random() * untried.length), 1);
     if (buildRings(city, cities, rules).length === rules.rounds) return city;

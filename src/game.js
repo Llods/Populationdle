@@ -120,9 +120,9 @@ export function skipRound(game) {
  * Give this round's hint. There is one per round and it costs no guess; asking
  * again returns the same one. Returns null if the round isn't being guessed.
  */
-export function takeHint(game, random = Math.random) {
+export function takeHint(game, random = Math.random, options = {}) {
   if (game.status !== 'guessing') return null;
-  game.hint ??= makeHint(game.startCity, currentRing(game).target.city, random);
+  game.hint ??= makeHint(game.startCity, currentRing(game).target.city, random, options);
   return game.hint;
 }
 

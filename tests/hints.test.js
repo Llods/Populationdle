@@ -5,7 +5,7 @@ import { compassPoint } from '../src/compass.js';
 import { advance, createGame, MAX_LIVES, submitGuess, takeHint } from '../src/game.js';
 import { bearingDegrees, haversineKm } from '../src/geo.js';
 import {
-  firstLetter, HINTS, makeHint, pickWeighted, roughPopulation, SLICE_DEGREES, sliceCenter,
+  firstLetter, HINTS, makeHint, pickWeighted, SLICE_DEGREES, sliceCenter,
 } from '../src/hints.js';
 import { createMatcher } from '../src/match.js';
 import { tokyoRings } from './fixtures/tokyo-rings.js';
@@ -53,18 +53,18 @@ test('first letters ignore accents and leading punctuation', () => {
   assert.equal(firstLetter('osaka'), 'O');
 });
 
-test('there are six hints, and the flag has three times the chance of each other', () => {
-  assert.deepEqual(HINTS.map((h) => h.type), ['flag', 'letter', 'direction', 'slice', 'distance', 'population']);
-  assert.deepEqual(HINTS.map((h) => h.weight), [3, 1, 1, 1, 1, 1]);
+test('there are five hints, and the flag has three times the chance of each other', () => {
+  assert.deepEqual(HINTS.map((h) => h.type), ['flag', 'letter', 'direction', 'slice', 'distance']);
+  assert.deepEqual(HINTS.map((h) => h.weight), [3, 1, 1, 1, 1]);
   // Spread random values evenly: each hint's share must match its weight.
   const counts = {};
-  const steps = 8000;
+  const steps = 7000;
   for (let i = 0; i < steps; i++) {
     const { type } = pickWeighted(HINTS, () => (i + 0.5) / steps);
     counts[type] = (counts[type] ?? 0) + 1;
   }
-  assert.deepEqual(counts, { flag: 3000, letter: 1000, direction: 1000, slice: 1000, distance: 1000, population: 1000 });
-  assert.equal(pickWeighted(HINTS, () => 0.999999).type, 'population');
+  assert.deepEqual(counts, { flag: 3000, letter: 1000, direction: 1000, slice: 1000, distance: 1000 });
+  assert.equal(pickWeighted(HINTS, () => 0.999999).type, 'distance');
 });
 
 test('each hint says the right thing', () => {
@@ -74,17 +74,9 @@ test('each hint says the right thing', () => {
   assert.ok(!hint('flag').text.includes('China'));
   assert.equal(hint('letter').text, 'The answer starts with “S”.');
   assert.equal(hint('direction').text, 'The answer is west of Tokyo.');
-  assert.equal(hint('population').text, 'The answer has about 29 million people.');
   assert.deepEqual(hint('distance').guide, { kind: 'distance', km: haversineKm(tokyo, answer) });
   assert.match(hint('distance').text, /dashed line, 1,7\d\d km from Tokyo/);
   assert.equal(hint('slice').guide.widthDegrees, SLICE_DEGREES);
-});
-
-test('rough populations keep two figures', () => {
-  assert.equal(roughPopulation(73_600_000), 'about 74 million');
-  assert.equal(roughPopulation(1_580_000), 'about 1.6 million');
-  assert.equal(roughPopulation(996_000), 'about 1 million');
-  assert.equal(roughPopulation(943_000), 'about 940,000');
 });
 
 test('the slice always holds the answer but is not centered on it', () => {
@@ -135,4 +127,28 @@ test('results remember which rounds used a hint', () => {
   advance(game);
   submitGuess(game, 'Manila', matcher);
   assert.deepEqual(game.results.map((r) => r.hintUsed), [true, false]);
+});
+
+test('no hint ever mentions population', () => {
+  const answer = byId('shanghai-cn');
+  for (let i = 0; i < 200; i++) {
+    const hint = makeHint(tokyo, answer, () => i / 200);
+    assert.ok(!/people|population/i.test(hint.text), hint.text);
+  }
+});
+
+test('a custom game can leave out the flag; the rest stay equally likely', () => {
+  const counts = {};
+  for (let i = 0; i < 4000; i++) {
+    const { type } = makeHint(tokyo, byId('shanghai-cn'), () => (i + 0.5) / 4000, { exclude: ['flag'] });
+    counts[type] = (counts[type] ?? 0) + 1;
+  }
+  assert.deepEqual(counts, { letter: 1000, direction: 1000, slice: 1000, distance: 1000 });
+});
+
+test('takeHint passes the exclusion on', () => {
+  for (let i = 0; i < 20; i++) {
+    const game = newGame();
+    assert.notEqual(takeHint(game, () => i / 20, { exclude: ['flag'] }).type, 'flag');
+  }
 });

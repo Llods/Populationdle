@@ -26,6 +26,7 @@ npm test         # check the distance math, game rules and name matching
 | `src/hints.js`, `src/compass.js` | The hints and how often each appears |
 | `public/flags/` | Flag images from [flag-icons](https://github.com/lipis/flag-icons) (MIT, license included), copied by the import script |
 | `src/daily.js` | The daily game |
+| `src/custom.js`, `src/customScreen.js` | Custom games: difficulty levels and setup screen |
 | `src/explore.js`, `src/exploreData.js` | Explore mode: the screen, hover card and peak sizes |
 | `src/peaks.js` | The sloped, rising 3D peaks |
 | `src/borders.js`, `src/borderLines.js` | Country outlines |
@@ -73,6 +74,32 @@ same version: changing the city list, ring rules or hints changes the games.
 After either button, the globe glides from the title view to the starting city
 (about 2 seconds), then the interface flickers on over about 2 more seconds.
 With "reduce motion" set, it goes straight there with no flicker.
+
+## Custom games
+
+The title screen's **Custom** button lets the player choose a difficulty and a
+starting region; the game starts from a random city there. Play Again keeps the
+same settings. Daily and Unlimited are unchanged.
+
+Custom games use **every area on the saved page: 652 cities**
+(`src/data/cities-all.json`), so more cities can be answers than in Daily and
+Unlimited (406). The bigger list loads when the Custom screen is first opened.
+
+| Difficulty | Cities each ring needs | Smallest width | Widths may vary by |
+|---|---|---|---|
+| Easy | 4 | 500 km | 25% |
+| Normal | 3 | 250 km | 25% (the Daily and Unlimited rules) |
+| Hard | 2 | 150 km | 2× |
+| Expert | 2 | 80 km | 3× |
+
+Regions are North America (with Central America and the Caribbean), South
+America, Europe, Africa, the Middle East, Central Asia, South Asia, East Asia,
+and Southeast Asia & Oceania. Each country belongs to one region: Russia is in
+Europe, Turkey and the Caucasus in the Middle East, and Egypt in Africa. The
+lists are in `src/custom.js`.
+
+Rings can only shrink so far: each must still hold enough cities, so a start
+with few neighbors has wide rings at any difficulty.
 
 ## Explore mode
 
@@ -163,14 +190,16 @@ returns to the title screen.
   group alphabetical. They never show populations or use them for order.
 - Each round has one optional hint, chosen at random. It costs no life.
 
-  | Hint | Chance |
-  |---|---|
-  | Flag of the answer's country | 3 in 8 |
-  | First letter of the answer | 1 in 8 |
-  | Compass direction from the starting city | 1 in 8 |
-  | A shaded 60° slice of the ring containing the answer | 1 in 8 |
-  | A dashed line at the answer's exact distance | 1 in 8 |
-  | The answer's population, to two figures | 1 in 8 |
+  | Hint | Chance | In Custom games |
+  |---|---|---|
+  | Flag of the answer's country | 3 in 7 | Not offered |
+  | First letter of the answer | 1 in 7 | 1 in 4 |
+  | Compass direction from the starting city | 1 in 7 | 1 in 4 |
+  | A shaded 60° slice of the ring containing the answer | 1 in 7 | 1 in 4 |
+  | A dashed line at the answer's exact distance | 1 in 7 | 1 in 4 |
+
+  Custom games leave out the flag because their answers are usually in the
+  starting country. There's no population hint in any mode.
 
   Change a hint's `weight` in `src/hints.js` to change how often it appears. The
   slice is shifted at random so its middle doesn't mark the answer's direction.
@@ -258,6 +287,10 @@ by Git). Download `cities15000.zip`, `alternateNamesV2.zip` (about 200 MB),
 ```sh
 python3 -I scripts/import_cities.py /path/to/that/folder
 ```
+
+Run the import a second time with `--all` to rebuild `cities-all.json`, the
+full list for Custom games. Shuyang isn't in GeoNames' file, so its position is
+entered by hand in `scripts/city-matching.json`.
 
 Corrections to names and location matching are in `scripts/city-matching.json`.
 The script stops, without writing anything, if an area has no location or two

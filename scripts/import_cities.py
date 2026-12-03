@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build src/data/cities.json: the 400 largest urban areas.
+"""Build the city lists from your saved copy of City Population's page:
+  src/data/cities.json      the 400 largest urban areas (Daily, Unlimited, Explore)
+  src/data/cities-all.json  every area on the page (Custom games)
 
 Names, countries and populations come from your saved copy of City Population's
 "Major Agglomerations of the World" page, in data-source/. That page has no
@@ -9,7 +11,8 @@ supplies English alternate names. This script only reads local files.
 Download these into an empty folder from https://download.geonames.org/export/dump/
   cities15000.zip  alternateNamesV2.zip  countryInfo.txt  admin1CodesASCII.txt
 then run, from the project folder:
-  python3 -I scripts/import_cities.py /path/to/that/folder
+  python3 -I scripts/import_cities.py /path/to/that/folder         (the top 400)
+  python3 -I scripts/import_cities.py /path/to/that/folder --all   (every area)
 
 Population: Thomas Brinkhoff: Major Agglomerations of the World,
 https://www.citypopulation.de/en/world/agglomerations/
@@ -29,6 +32,8 @@ from pathlib import Path
 # Every area ranked this high or higher is kept, so areas tied at the cutoff
 # stay together and the list can run slightly past this number.
 TOP_RANK = 400
+ALL = float("inf")
+OUTPUTS = {TOP_RANK: "cities.json", ALL: "cities-all.json"}
 SKIP_FEATURE_CODES = {"PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"}
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,7 +68,7 @@ class AgglomerationTable(HTMLParser):
             self.cell += data
 
 
-def read_areas():
+def read_areas(top_rank):
     pages = sorted((ROOT / "data-source").glob("*.html"))
     if len(pages) != 1:
         sys.exit("Expected exactly one saved .html page in data-source/.")
@@ -74,14 +79,14 @@ def read_areas():
         # Rank, Name, English Name, Country, Population, Status, Remark
         if len(cells) < 6 or not cells[0].isdigit():
             sys.exit(f"Unexpected table row; the page layout may have changed: {cells}")
-        if int(cells[0]) <= TOP_RANK:
+        if int(cells[0]) <= top_rank:
             areas.append({
                 "name": cells[1], "english": cells[2], "country": cells[3],
                 "population": int(cells[4].replace(",", "")),
                 "remark": cells[6] if len(cells) > 6 else "",
             })
-    if len(areas) < TOP_RANK:
-        sys.exit(f"Only found {len(areas)} areas; expected at least {TOP_RANK}.")
+    if top_rank != ALL and len(areas) < top_rank:
+        sys.exit(f"Only found {len(areas)} areas; expected at least {top_rank}.")
     return areas
 
 
@@ -163,8 +168,13 @@ def country_code(area, codes, rules):
     return (rules["countryCodes"].get(area["country"]) or codes[area["country"]]).lower()
 
 
-def copy_flags(codes_in_use):
-    """Copy the flag images the game needs from the flag-icons package (MIT)."""
+def copy_flags():
+    """Copy the flag images every city list needs from flag-icons (MIT)."""
+    codes_in_use = set()
+    for name in OUTPUTS.values():
+        path = ROOT / "src" / "data" / name
+        if path.exists():
+            codes_in_use |= {c["countryCode"] for c in json.loads(path.read_text("utf-8"))}
     package = ROOT / "node_modules" / "flag-icons"
     if not package.is_dir():
         sys.exit("Run npm install first: the flag images come from flag-icons.")
@@ -183,6 +193,10 @@ def find_place(area, places, codes, rules):
     candidates = [p for c in (["CN", "HK", "MO"] if code == "CN" else [code])
                   for p in places.get(c, [])]
     override = rules["coordinates"].get(area["name"])
+    if override and "lat" in override:
+        # A position entered by hand, for an area GeoNames doesn't list.
+        return {"gid": f'manual-{area["name"]}', "name": area["name"],
+                "lat": override["lat"], "lng": override["lng"]}
     if override:
         wanted = [p for p in candidates if p["name"] == override["name"]
                   and override.get("region", "") in p["region"]]
@@ -226,11 +240,15 @@ def unique(names, taken):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    every = "--all" in args
+    args = [a for a in args if a != "--all"]
+    if len(args) != 1:
         sys.exit(__doc__)
-    folder = Path(sys.argv[1])
+    folder = Path(args[0])
+    top_rank = ALL if every else TOP_RANK
     rules = json.loads((ROOT / "scripts" / "city-matching.json").read_text("utf-8"))
-    areas = read_areas()
+    areas = read_areas(top_rank)
     codes = read_countries(folder)
     places = read_places(folder)
 
@@ -276,11 +294,10 @@ def main():
         cities.append(city)
 
     rows = ",\n".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in cities)
-    output = ROOT / "src" / "data" / "cities.json"
+    output = ROOT / "src" / "data" / OUTPUTS[top_rank]
     output.write_text(f"[\n{rows}\n]\n", "utf-8")
-    flags = {city["countryCode"] for city in cities}
-    copy_flags(flags)
-    print(f"Wrote {len(cities)} urban areas to {output} and {len(flags)} flags")
+    copy_flags()
+    print(f"Wrote {len(cities)} urban areas to {output}")
 
 
 if __name__ == "__main__":

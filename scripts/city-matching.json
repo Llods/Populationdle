@@ -3,7 +3,8 @@
   "countryCodes": {
     "Great Britain": "GB", "United States of America": "US", "Korea (South)": "KR",
     "Korea (North)": "KP", "Taiwan (Rep. of China)": "TW", "Congo (Dem. Rep.)": "CD",
-    "Congo (Rep.)": "CG", "Ivory Coast": "CI", "Palestinian Territories": "PS", "Netherlands": "NL"
+    "Congo (Rep.)": "CG", "Ivory Coast": "CI", "Palestinian Territories": "PS", "Netherlands": "NL",
+    "Czech Republic": "CZ"
   },
   "countryNames": {
     "Great Britain": "United Kingdom", "United States of America": "United States",
@@ -20,12 +21,14 @@
   "displayNames": {
     "Thành Phố Hồ Chí Minh": "Ho Chi Minh City", "Alma-Ata": "Almaty", "Almaty": "Almaty",
     "Taibei": "Taipei", "Rhein-Ruhr": "Rhine-Ruhr", "Visākhapatnam": "Visakhapatnam",
-    "Ndjamena": "N'Djamena", "Tel Aviv-Yafo": "Tel Aviv", "Phnum Pénh": "Phnom Penh", "Ulaanbaatar": "Ulaanbaatar"
+    "Ndjamena": "N'Djamena", "Tel Aviv-Yafo": "Tel Aviv", "Phnum Pénh": "Phnom Penh", "Ulaanbaatar": "Ulaanbaatar", "Tàizhōu": "Taizhou (Jiangsu)"
   },
   "coordinates": {
     "Rhein-Ruhr": { "name": "Essen", "why": "Not one city; Essen is near the middle of the region." },
     "Táizhōu": { "name": "Taizhou", "region": "Zhejiang", "why": "Two cities share the name." },
-    "Púyáng": { "name": "Puyang", "region": "Henan", "why": "Two places share the name." }
+    "Púyáng": { "name": "Puyang", "region": "Henan", "why": "Two places share the name." },
+    "Hubli-Dhārwār": { "name": "Hubballi", "why": "GeoNames uses the newer spelling." },
+    "Shùyáng": { "lat": 34.1294, "lng": 118.7735, "why": "Not in GeoNames' cities15000 file; position entered by hand (Shuyang county seat, Jiangsu)." }
   },
   "extraAliases": {
     "New York": ["New York City", "NYC"],

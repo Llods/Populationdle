@@ -180,15 +180,19 @@
       <h1 id="game-title" class="title-name text-[clamp(1.2rem,6.4vw,4.5rem)] leading-none whitespace-nowrap text-accent">
         POPULATION.DLE
       </h1>
-      <div class="flex w-full max-w-xl flex-col gap-3 sm:flex-row sm:gap-4">
+      <div class="grid w-full max-w-xl grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         <button type="button" data-mode="daily" data-sound="start" class="term-btn term-btn-solid title-btn flex-1 px-4 py-4 text-lg">
           Daily
         </button>
-        <button type="button" data-mode="unlimited" data-sound="start" class="term-btn title-btn flex-1 bg-panel/85 px-4 py-4 text-lg">
+        <button type="button" data-mode="unlimited" data-sound="start" class="term-btn title-btn flex-1 bg-panel/85 hover:bg-accent px-4 py-4 text-lg">
           Unlimited
         </button>
+        <!-- A game with the player's own settings. -->
+        <button type="button" data-mode="custom" class="term-btn title-btn flex-1 bg-panel/85 hover:bg-accent px-4 py-4 text-lg">
+          Custom
+        </button>
         <!-- Secondary: a look at the data, not a game. -->
-        <button type="button" data-mode="explore" data-sound="start" class="term-btn term-btn-quiet title-btn flex-1 bg-panel/85 px-4 py-4 text-lg">
+        <button type="button" data-mode="explore" data-sound="start" class="term-btn term-btn-quiet title-btn flex-1 bg-panel/85 hover:bg-field-hover px-4 py-4 text-lg">
           Explore
         </button>
       </div>
@@ -207,6 +211,30 @@
       <p data-card="country" class="mt-1"></p>
       <dl data-card="rows" class="mt-2 space-y-0.5 border-t border-line pt-2"></dl>
     </div>
+
+    <!-- Custom game setup (customScreen.js). The globe spins behind it. -->
+    <section id="custom" class="title-screen fixed inset-0 z-30 flex flex-col items-center justify-center px-4" aria-labelledby="custom-title" hidden>
+      <form id="custom-form" class="term-panel w-full max-w-md bg-panel/90 p-5 text-sm">
+        <p class="term-title mb-4"><span id="custom-title">Custom game</span></p>
+        <fieldset>
+          <legend class="term-label mb-2">Difficulty</legend>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <label class="custom-level"><input type="radio" name="difficulty" value="easy" class="sr-only" /><span>Easy</span></label>
+            <label class="custom-level"><input type="radio" name="difficulty" value="normal" class="sr-only" checked /><span>Normal</span></label>
+            <label class="custom-level"><input type="radio" name="difficulty" value="hard" class="sr-only" /><span>Hard</span></label>
+            <label class="custom-level"><input type="radio" name="difficulty" value="expert" class="sr-only" /><span>Expert</span></label>
+          </div>
+          <p class="mt-2 text-xs text-fg-muted">Harder levels make the rings smaller, with fewer cities in each.</p>
+        </fieldset>
+        <label for="custom-region" class="term-label mt-4 mb-2 block">Starting region</label>
+        <select id="custom-region" class="w-full border border-line bg-field px-2 py-2 text-base text-fg outline-none focus:border-accent"></select>
+        <p class="mt-2 text-xs text-fg-muted">The game starts from a random city in that region. Custom games use all 652 cities.</p>
+        <div class="mt-5 grid grid-cols-2 gap-2">
+          <button id="custom-back" type="button" data-sound="back" class="term-btn px-3 py-2">Back</button>
+          <button type="submit" data-sound="start" class="term-btn term-btn-solid px-3 py-2">Start</button>
+        </div>
+      </form>
+    </section>
 
     <!-- Red tint shown for a moment after a wrong guess. -->
     <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
